@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mockups</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@mui/material@5/umd/material-ui.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const {
+      CssBaseline, ThemeProvider, createTheme,
+      Container, Typography, Box, Paper, AppBar, Toolbar,
+      List, ListItem, ListItemButton, ListItemIcon, ListItemText,
+      Drawer, Divider, Avatar
+    } = MaterialUI;
+
+    const theme = createTheme({
+      palette: {
+        mode: 'light',
+        primary: { main: '#3b82f6' },
+        secondary: { main: '#743ee4' },
+        success: { main: '#10b981' },
+        warning: { main: '#f59e0b' },
+        text: { primary: '#334155', secondary: '#6b7280' },
+        background: { default: '#f5f8ff', paper: '#ffffff' },
+        divider: '#e2e8f0',
+      },
+      typography: {
+        fontFamily: 'Inter, sans-serif',
+        fontSize: 14,
+        h6: { fontSize: 14, fontWeight: 600, color: '#6b7280' },
+        body1: { fontSize: 14, color: '#6b7280' },
+        body2: { fontSize: 12, color: '#6b7280' },
+      },
+      shape: { borderRadius: 8 },
+      components: {
+        MuiPaper: { styleOverrides: { root: { boxShadow: '0 2px 6px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0' } } },
+      },
+    });
+
+    const SIDEBAR_WIDTH = 220;
+
+    const mockups = [
+      { title: 'Onboarding Score v1 — Asset Proof Point', href: 'onboarding_score/index.html', icon: 'score' },
+      { title: 'Onboarding Score v2 — Tuned to CA Data', href: 'onboarding_score_v2/index.html', icon: 'tune' },
+    ];
+
+    function App() {
+      return (
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+            {/* Sidebar */}
+            <Box sx={{ width: SIDEBAR_WIDTH, flexShrink: 0, bgcolor: '#000', color: '#fff' }}>
+              <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                <Avatar sx={{ bgcolor: '#3b82f6', width: 34, height: 34, fontSize: 14 }}>CA</Avatar>
+                <Typography sx={{ color: '#fff', fontWeight: 600, fontSize: 14 }}>Mockups</Typography>
+              </Box>
+              <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+              <List sx={{ px: 1, pt: 1 }}>
+                {mockups.map((m) => (
+                  <ListItem key={m.title} disablePadding>
+                    <ListItemButton
+                      component="a"
+                      href={m.href}
+                      sx={{
+                        borderRadius: 1,
+                        mb: 0.5,
+                        '&:hover': { bgcolor: 'rgba(255,255,255,0.08)' },
+                      }}
+                    >
+                      <ListItemIcon sx={{ color: '#9ca3af', minWidth: 36 }}>
+                        <span className="material-icons" style={{ fontSize: 20 }}>{m.icon}</span>
+                      </ListItemIcon>
+                      <ListItemText
+                        primary={m.title}
+                        primaryTypographyProps={{ fontSize: 13, color: '#d1d5db' }}
+                      />
+                    </ListItemButton>
+                  </ListItem>
+                ))}
+              </List>
+            </Box>
+
+            {/* Main content */}
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+              {/* Header */}
+              <Box sx={{
+                height: 56, bgcolor: '#fff', display: 'flex', alignItems: 'center',
+                px: 3, position: 'sticky', top: 0, zIndex: 99,
+                boxShadow: '0 4px 8px rgba(0,0,0,0.1)',
+              }}>
+                <Typography variant="h6">Mockups</Typography>
+              </Box>
+
+              {/* Page content */}
+              <Box sx={{ p: 3 }}>
+                <Typography variant="body2" sx={{ mb: 2, fontWeight: 600, fontSize: 16, color: '#334155' }}>
+                  All Mockups
+                </Typography>
+                <Paper sx={{ p: 0 }}>
+                  <List disablePadding>
+                    {mockups.map((m, i) => (
+                      <React.Fragment key={m.title}>
+                        {i > 0 && <Divider />}
+                        <ListItem disablePadding>
+                          <ListItemButton component="a" href={m.href} sx={{ px: 2, py: 1.5 }}>
+                            <ListItemIcon sx={{ minWidth: 40, color: '#3b82f6' }}>
+                              <span className="material-icons">{m.icon}</span>
+                            </ListItemIcon>
+                            <ListItemText
+                              primary={m.title}
+                              primaryTypographyProps={{ fontSize: 14, fontWeight: 500, color: '#334155' }}
+                            />
+                          </ListItemButton>
+                        </ListItem>
+                      </React.Fragment>
+                    ))}
+                  </List>
+                </Paper>
+              </Box>
+            </Box>
+          </Box>
+        </ThemeProvider>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>

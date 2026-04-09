@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Onboarding Score v2 — CriticalAsset</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons">
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@mui/material@5/umd/material-ui.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const {
+      CssBaseline, ThemeProvider, createTheme,
+      Box, Typography, Paper, Card, CardContent,
+      AppBar, Toolbar, IconButton, Button, Divider, Avatar, Chip,
+      List, ListItem, ListItemButton, ListItemIcon, ListItemText,
+      Grid, LinearProgress, Table, TableBody, TableCell, TableContainer,
+      TableHead, TableRow, Tooltip, Stack, Stepper, Step, StepLabel,
+      StepConnector, Badge, Dialog, DialogTitle, DialogContent, Slide,
+      Menu, MenuItem
+    } = MaterialUI;
+
+    const SlideLeft = React.forwardRef(function SlideLeft(props, ref) {
+      return <Slide direction="left" ref={ref} {...props} />;
+    });
+
+    // ── Theme (CA Design System) ──
+    const theme = createTheme({
+      palette: {
+        mode: 'light',
+        primary: { main: '#3b82f6' },
+        secondary: { main: '#743ee4' },
+        success: { main: '#10b981' },
+        warning: { main: '#f59e0b' },
+        error: { main: '#ef4444' },
+        text: { primary: '#334155', secondary: '#6b7280' },
+        background: { default: '#f5f8ff', paper: '#ffffff' },
+        divider: '#e2e8f0',
+      },
+      typography: {
+        fontFamily: 'Inter, sans-serif',
+        fontSize: 14,
+        h5: { fontSize: 18, fontWeight: 700, color: '#334155' },
+        h6: { fontSize: 14, fontWeight: 600, color: '#6b7280' },
+        body1: { fontSize: 14, color: '#6b7280' },
+        body2: { fontSize: 12, color: '#6b7280' },
+      },
+      shape: { borderRadius: 8 },
+      components: {
+        MuiPaper: { styleOverrides: { root: { boxShadow: '0 2px 6px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0' } } },
+        MuiLinearProgress: { styleOverrides: { root: { height: 8, borderRadius: 4 } } },
+      },
+    });
+
+    const SIDEBAR_WIDTH = 220;
+
+    // ── Helpers ──
+    function scoreColor(pct) {
+      if (pct >= 81) return '#10b981';
+      if (pct >= 61) return '#34d399';
+      if (pct >= 41) return '#f59e0b';
+      if (pct >= 21) return '#f97316';
+      return '#ef4444';
+    }
+    function scoreLabel(pct) {
+      if (pct >= 91) return 'Evidence-Grade';
+      if (pct >= 76) return 'Operationally Ready';
+      if (pct >= 51) return 'Partially Ready';
+      if (pct >= 26) return 'Foundation Built';
+      return 'Early Stage';
+    }
+    function severityColor(s) { return s === 'critical' ? '#ef4444' : s === 'major' ? '#f97316' : '#3b82f6'; }
+    function severityIcon(s) { return s === 'critical' ? 'warning' : s === 'major' ? 'error_outline' : 'info_outline'; }
+    function impactColor(i) { return i === 'high' ? '#ef4444' : i === 'medium' ? '#f59e0b' : '#10b981'; }
+
+    // ── Onboarding Phases ──
+    const PHASES = [
+      { label: 'Upload', icon: 'cloud_upload', status: 'complete', detail: '24 documents processed' },
+      { label: 'Locations', icon: 'location_on', status: 'complete', detail: '3 buildings, 18 zones' },
+      { label: 'Assets', icon: 'inventory_2', status: 'partial', detail: '42/56 fields filled' },
+      { label: 'Connections', icon: 'cable', status: 'not_started', detail: '8 extracted, 0 linked' },
+      { label: 'Obligations', icon: 'gavel', status: 'not_started', detail: 'Not generated yet' },
+    ];
+
+    // ── Mock Company ──
+    const MOCK_COMPANY = {
+      name: 'Intel Corporation — Folsom Campus',
+      overallScore: 39,
+      trend: [12, 18, 25, 33, 39],
+      trendLabels: ['Dec', 'Jan', 'Feb', 'Mar', 'Apr'],
+    };
+
+    // ── 5 Value Propositions (tuned to CA data) ──
+    const VALUE_PROPS = [
+      {
+        key: 'completeness', title: 'Asset Completeness', weight: 30, score: 48, icon: 'inventory_2',
+        description: 'Are asset identity fields populated? Name, product, serial, install date, location assignment.',
+        buckets: [
+          { name: 'Name & Product Link', fields: ['name', 'productId'], pct: 92, filled: 46, total: 50, source: 'asset.name, asset.productId' },
+          { name: 'Serial & Install Date', fields: ['serialNumber', 'installationDate'], pct: 28, filled: 14, total: 50, source: 'asset.serialNumber, asset.installationDate' },
+          { name: 'Location Assignment', fields: ['locationIds'], pct: 78, filled: 39, total: 50, source: 'asset.locationIds.length > 0' },
+          { name: 'Status & Description', fields: ['status', 'description'], pct: 35, filled: 18, total: 50, source: 'asset.status !== "active" default, asset.description' },
+          { name: 'Responsible Users', fields: ['userIds'], pct: 8, filled: 4, total: 50, source: 'asset.userIds.length > 0' },
+        ],
+      },
+      {
+        key: 'documentation', title: 'Documentation & Evidence', weight: 25, score: 34, icon: 'description',
+        description: 'Are files attached and categorized? Are obligation evidence documents uploaded?',
+        buckets: [
+          { name: 'Files Attached to Assets', fields: ['fileIds'], pct: 52, filled: 26, total: 50, source: 'asset.fileIds.length > 0' },
+          { name: 'File Type Tagged', fields: ['documentType'], pct: 18, filled: 9, total: 50, source: 'file.documentType set (not "unknown")' },
+          { name: 'AI Extraction Complete', fields: ['documentEtl'], pct: 44, filled: 22, total: 50, source: 'documentEtl.status === "completed"' },
+          { name: 'Human Verified Extractions', fields: ['user_modified'], pct: 12, filled: 6, total: 50, source: 'documentEtl.user_modified === true' },
+          { name: 'Obligation Evidence Uploaded', fields: ['task.documentId'], pct: 6, filled: 3, total: 50, source: 'task.documentId !== null' },
+        ],
+      },
+      {
+        key: 'connections', title: 'Connection Readiness', weight: 20, score: 18, icon: 'cable',
+        description: 'Are fed-from relationships linked to real assets? Can you trace isolation paths?',
+        buckets: [
+          { name: 'Assets with Fed-From Link', fields: ['assetRelations'], pct: 16, filled: 8, total: 50, source: 'asset.assetRelations.length > 0' },
+          { name: 'Extracted → Linked Match', fields: ['fedFromIds matched'], pct: 10, filled: 5, total: 50, source: 'document.fedFromIds matched to assetRelation' },
+          { name: 'No Orphan Connections', fields: ['fedFromId valid'], pct: 22, filled: 11, total: 50, source: 'assetRelation.fedFromId exists as real asset' },
+          { name: 'Breaker/Panel Config', fields: ['breakerManagement'], pct: 30, filled: 6, total: 20, source: 'asset.breakerManagement.panelConfig set' },
+          { name: 'Isolation Path Traceable', fields: ['path to source'], pct: 5, filled: 2, total: 50, source: 'Can trace fed-from chain to source asset' },
+        ],
+      },
+      {
+        key: 'compliance', title: 'Maintenance & Compliance', weight: 15, score: 22, icon: 'gavel',
+        description: 'Are maintenance schedules set? Obligations generated? Tasks created with evidence?',
+        buckets: [
+          { name: 'Maintenance Schedules Set', fields: ['maintenanceSchedules'], pct: 20, filled: 10, total: 50, source: 'asset.maintenanceSchedules.length > 0' },
+          { name: 'Next Due Date Assigned', fields: ['nextDueDate'], pct: 14, filled: 7, total: 50, source: 'schedule.nextDueDate set' },
+          { name: 'Obligations Generated', fields: ['obligations'], pct: 24, filled: 12, total: 50, source: 'asset.obligations JSON non-empty' },
+          { name: 'Tasks Created from Obligations', fields: ['obligationResult → task'], pct: 10, filled: 5, total: 50, source: 'obligationResult has task with dueDate' },
+          { name: 'SOPs / Incident Plans Linked', fields: ['sops', 'incidentPlans'], pct: 18, filled: 9, total: 50, source: 'asset.sops.length + asset.incidentPlans.length > 0' },
+        ],
+      },
+      {
+        key: 'verification', title: 'Field Verification', weight: 10, score: 15, icon: 'verified',
+        description: 'Are AI extractions human-verified? Are field photos uploaded? Responsible people assigned?',
+        buckets: [
+          { name: 'Field Photos Attached', fields: ['fileIds (image type)'], pct: 22, filled: 11, total: 50, source: 'asset.fileIds with mimeType image/*' },
+          { name: 'AI Extractions Reviewed', fields: ['user_modified'], pct: 12, filled: 6, total: 50, source: 'documentEtl.user_modified === true' },
+          { name: 'Manual Notes Added', fields: ['description edited'], pct: 16, filled: 8, total: 50, source: 'asset.description modified post-extraction' },
+          { name: 'Location Coordinates Set', fields: ['coordinates'], pct: 8, filled: 4, total: 50, source: 'location.coordinates !== null' },
+          { name: 'Responsible Users Assigned', fields: ['userIds'], pct: 8, filled: 4, total: 50, source: 'asset.userIds.length > 0' },
+        ],
+      },
+    ];
+
+    // ── Location Rollup ──
+    const LOCATIONS = [
+      { name: 'Building A', assets: 22, score: 48, phase: 'Assets', blockers: 12 },
+      { name: 'Building B', assets: 18, score: 31, phase: 'Locations', blockers: 18 },
+      { name: 'Building C', assets: 10, score: 28, phase: 'Locations', blockers: 14 },
+    ];
+
+    // ── Assets ──
+    const ASSETS = [
+      { id: '1', name: 'Main Electrical Panel MDP-1', location: 'Building A — Basement', system: 'Electrical', score: 62, fields: '8/12', connections: '2 linked', blockers: 3 },
+      { id: '2', name: 'AHU-3 Rooftop Unit', location: 'Building A — Roof', system: 'HVAC', score: 41, fields: '5/12', connections: '0 linked', blockers: 6 },
+      { id: '3', name: 'Chiller CH-01', location: 'Building B — Mech Room', system: 'HVAC', score: 38, fields: '5/12', connections: '1 extracted', blockers: 7 },
+      { id: '4', name: 'Main Water Shutoff MWS-1', location: 'Building A — Utility', system: 'Plumbing', score: 25, fields: '3/12', connections: '0 linked', blockers: 9 },
+      { id: '5', name: 'Emergency Panel EP-2', location: 'Building C — 2nd Floor', system: 'Electrical', score: 55, fields: '7/12', connections: '1 linked', blockers: 4 },
+      { id: '6', name: 'Boiler BLR-1', location: 'Building B — Basement', system: 'HVAC', score: 22, fields: '3/12', connections: '0 linked', blockers: 10 },
+      { id: '7', name: 'Fire Pump FP-01', location: 'Building A — Pump Room', system: 'Plumbing', score: 45, fields: '6/12', connections: '1 linked', blockers: 5 },
+      { id: '8', name: 'Sub Panel SP-4A', location: 'Building C — 1st Floor', system: 'Electrical', score: 33, fields: '4/12', connections: '0 linked', blockers: 7 },
+    ];
+
+    // ── Blockers (CA-specific) ──
+    const BLOCKERS = [
+      { severity: 'critical', title: '8 extracted connections not linked to assets', description: 'Documents extracted fedFromIds but CreateAssetRelation was never called. Power flow is invisible.', action: 'Go to Connections page → Review extracted links → Confirm matches' },
+      { severity: 'critical', title: 'Obligations not generated for any asset', description: 'No compliance packs created. Tasks and evidence tracking cannot begin.', action: 'Go to Asset → Obligations tab → Generate Obligations' },
+      { severity: 'critical', title: '36 assets missing serial number', description: 'Serial numbers are needed for warranty tracking and part ordering.', action: 'Go to Asset detail → Edit → Add serial number' },
+      { severity: 'major', title: '40 assets have no maintenance schedule', description: 'No nextDueDate set. Preventive maintenance cannot be tracked.', action: 'Go to Asset → Maintenance tab → Create Schedule' },
+      { severity: 'major', title: '41 assets have no SOP or incident plan', description: 'Emergency procedures not documented for most critical assets.', action: 'Go to Asset → Create SOP (manual or AI-generated)' },
+      { severity: 'major', title: '44 assets missing responsible user', description: 'No owner assigned. Escalation and accountability gaps.', action: 'Go to Asset detail → Edit → Assign Users' },
+      { severity: 'major', title: '18 AI extractions not human-reviewed', description: 'DocumentEtl completed but user_modified is false. Extraction accuracy unverified.', action: 'Go to Documents → Review AI extractions → Confirm or edit' },
+      { severity: 'improvement', title: 'No field photos for valve locations', description: 'Plumbing valve positions are text-only. Photos improve field confidence.', action: 'Upload photos via Asset → Files tab' },
+      { severity: 'improvement', title: 'Location coordinates not set for 15 zones', description: 'Floor plan mapping incomplete. Position data empty.', action: 'Go to Location → Edit → Set coordinates' },
+    ];
+
+    // ── Recommendations (with CA deep-link actions) ──
+    const RECOMMENDATIONS = [
+      { title: 'Link extracted connections to assets', impact: 'high', urgency: 'critical', effort: 'moderate', delta: 14, page: 'Connections' },
+      { title: 'Generate obligations for all 50 assets', impact: 'high', urgency: 'critical', effort: 'minimal', delta: 10, page: 'Asset → Obligations' },
+      { title: 'Bulk-fill serial numbers from uploaded specs', impact: 'high', urgency: 'high', effort: 'moderate', delta: 8, page: 'Asset detail → Edit' },
+      { title: 'Create maintenance schedules for critical assets', impact: 'high', urgency: 'high', effort: 'moderate', delta: 7, page: 'Asset → Maintenance' },
+      { title: 'Generate SOPs via AI for top 20 critical assets', impact: 'medium', urgency: 'high', effort: 'minimal', delta: 5, page: 'Asset → Create SOP' },
+      { title: 'Assign responsible users per building zone', impact: 'medium', urgency: 'medium', effort: 'minimal', delta: 4, page: 'Asset detail → Edit' },
+      { title: 'Review & confirm AI document extractions', impact: 'medium', urgency: 'medium', effort: 'moderate', delta: 4, page: 'Documents → Review' },
+      { title: 'Upload field photos for plumbing valves', impact: 'low', urgency: 'medium', effort: 'moderate', delta: 2, page: 'Asset → Files' },
+    ];
+
+    // ── Components ──
+
+    function ScoreRing({ value, size = 120, strokeWidth = 10, label }) {
+      const radius = (size - strokeWidth) / 2;
+      const circumference = 2 * Math.PI * radius;
+      const offset = circumference - (value / 100) * circumference;
+      const color = scoreColor(value);
+      return (
+        <Box sx={{ position: 'relative', width: size, height: size }}>
+          <svg width={size} height={size} style={{ transform: 'rotate(-90deg)' }}>
+            <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke="#e2e8f0" strokeWidth={strokeWidth} />
+            <circle cx={size/2} cy={size/2} r={radius} fill="none" stroke={color} strokeWidth={strokeWidth}
+              strokeDasharray={circumference} strokeDashoffset={offset} strokeLinecap="round"
+              style={{ transition: 'stroke-dashoffset 1s ease' }} />
+          </svg>
+          <Box sx={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+            <Typography sx={{ fontSize: size * 0.25, fontWeight: 700, color, lineHeight: 1 }}>{value}%</Typography>
+            {label && <Typography sx={{ fontSize: 10, color: '#6b7280', mt: 0.3, textTransform: 'uppercase', letterSpacing: 1 }}>{label}</Typography>}
+          </Box>
+        </Box>
+      );
+    }
+
+    function BucketBar({ name, pct, filled, total, source, fields }) {
+      return (
+        <Box sx={{ mb: 1.5 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+            <Tooltip title={`Source: ${source}`} arrow placement="top">
+              <Typography sx={{ fontSize: 12, fontWeight: 500, color: '#334155', cursor: 'help', borderBottom: '1px dashed #cbd5e1' }}>{name}</Typography>
+            </Tooltip>
+            <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+              <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>{filled}/{total}</Typography>
+              <Typography sx={{ fontSize: 12, fontWeight: 600, color: scoreColor(pct) }}>{pct}%</Typography>
+            </Box>
+          </Box>
+          <LinearProgress variant="determinate" value={pct} sx={{
+            bgcolor: '#f1f5f9',
+            '& .MuiLinearProgress-bar': { bgcolor: scoreColor(pct), borderRadius: 4 },
+          }} />
+          <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5, flexWrap: 'wrap' }}>
+            {fields.map(f => (
+              <Chip key={f} label={f} size="small" sx={{ fontSize: 9, height: 16, bgcolor: '#f1f5f9', color: '#64748b', fontFamily: 'monospace' }} />
+            ))}
+          </Box>
+        </Box>
+      );
+    }
+
+    function BlockerCard({ severity, title, description, action }) {
+      return (
+        <Box sx={{ display: 'flex', gap: 1, p: 1.5, borderRadius: 1, bgcolor: severity === 'critical' ? '#fef2f2' : severity === 'major' ? '#fff7ed' : '#eff6ff', mb: 1 }}>
+          <span className="material-icons" style={{ fontSize: 18, color: severityColor(severity), marginTop: 2 }}>{severityIcon(severity)}</span>
+          <Box sx={{ flex: 1 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 600, color: '#334155' }}>{title}</Typography>
+            <Typography sx={{ fontSize: 11, color: '#6b7280', mt: 0.3 }}>{description}</Typography>
+            {action && (
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mt: 0.5 }}>
+                <span className="material-icons" style={{ fontSize: 12, color: '#3b82f6' }}>open_in_new</span>
+                <Typography sx={{ fontSize: 10, color: '#3b82f6', fontWeight: 500 }}>{action}</Typography>
+              </Box>
+            )}
+          </Box>
+        </Box>
+      );
+    }
+
+    function RecommendationCard({ title, impact, urgency, effort, delta, page }) {
+      return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, p: 1.5, borderRadius: 1, border: '1px solid #e2e8f0', mb: 1, '&:hover': { bgcolor: '#f8fafc' } }}>
+          <span className="material-icons" style={{ fontSize: 18, color: urgency === 'critical' ? '#ef4444' : urgency === 'high' ? '#f59e0b' : '#6b7280' }}>
+            {urgency === 'critical' ? 'local_fire_department' : urgency === 'high' ? 'bolt' : 'schedule'}
+          </span>
+          <Box sx={{ flex: 1 }}>
+            <Typography sx={{ fontSize: 12, fontWeight: 500, color: '#334155' }}>{title}</Typography>
+            <Box sx={{ display: 'flex', gap: 0.8, mt: 0.5, alignItems: 'center' }}>
+              <Chip label={impact} size="small" sx={{ fontSize: 9, height: 16, bgcolor: impactColor(impact) + '18', color: impactColor(impact), textTransform: 'uppercase', fontWeight: 600 }} />
+              <Chip label={effort} size="small" sx={{ fontSize: 9, height: 16, bgcolor: '#f1f5f9', color: '#64748b' }} />
+              <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>→ {page}</Typography>
+            </Box>
+          </Box>
+          <Chip label={`+${delta}pts`} size="small" sx={{ fontSize: 11, fontWeight: 700, bgcolor: '#ecfdf5', color: '#10b981' }} />
+        </Box>
+      );
+    }
+
+    function TrendLine({ data, labels, width = 200, height = 50 }) {
+      const max = 100;
+      const pts = data.map((v, i) => `${(i / (data.length - 1)) * width},${height - (v / max) * height}`).join(' ');
+      return (
+        <svg width={width} height={height + 20} style={{ overflow: 'visible' }}>
+          <polyline points={pts} fill="none" stroke="#3b82f6" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          {data.map((v, i) => {
+            const x = (i / (data.length - 1)) * width;
+            const y = height - (v / max) * height;
+            return (
+              <React.Fragment key={i}>
+                <circle cx={x} cy={y} r="3" fill="#3b82f6" />
+                <text x={x} y={height + 14} textAnchor="middle" fontSize="9" fill="#94a3b8">{labels[i]}</text>
+              </React.Fragment>
+            );
+          })}
+        </svg>
+      );
+    }
+
+    // ── Phase Stepper ──
+    function PhaseStepper({ phases }) {
+      const statusColor = (s) => s === 'complete' ? '#10b981' : s === 'partial' ? '#f59e0b' : '#cbd5e1';
+      const statusBg = (s) => s === 'complete' ? '#ecfdf5' : s === 'partial' ? '#fffbeb' : '#f8fafc';
+      return (
+        <Paper sx={{ p: 2, mb: 3 }}>
+          <Typography sx={{ fontSize: 12, fontWeight: 600, color: '#334155', mb: 1.5, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+            Onboarding Progress
+          </Typography>
+          <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0 }}>
+            {phases.map((p, i) => (
+              <React.Fragment key={p.label}>
+                <Box sx={{ flex: 1, textAlign: 'center' }}>
+                  <Box sx={{
+                    width: 40, height: 40, borderRadius: '50%', mx: 'auto', mb: 0.5,
+                    display: 'flex', alignItems: 'center', justifyContent: 'center',
+                    bgcolor: statusBg(p.status), border: `2px solid ${statusColor(p.status)}`,
+                  }}>
+                    <span className="material-icons" style={{ fontSize: 20, color: statusColor(p.status) }}>
+                      {p.status === 'complete' ? 'check' : p.icon}
+                    </span>
+                  </Box>
+                  <Typography sx={{ fontSize: 11, fontWeight: 600, color: '#334155' }}>{p.label}</Typography>
+                  <Typography sx={{ fontSize: 10, color: '#94a3b8' }}>{p.detail}</Typography>
+                </Box>
+                {i < phases.length - 1 && (
+                  <Box sx={{ flex: 0.5, display: 'flex', alignItems: 'center', pt: 2.5 }}>
+                    <Box sx={{ height: 2, width: '100%', bgcolor: phases[i].status === 'complete' ? '#10b981' : '#e2e8f0', borderRadius: 1 }} />
+                  </Box>
+                )}
+              </React.Fragment>
+            ))}
+          </Box>
+        </Paper>
+      );
+    }
+
+    const COLLAPSED_WIDTH = 64;
+
+    // ── Main App ──
+    function App() {
+      const [activeTab, setActiveTab] = React.useState(0);
+      const [selectedAsset, setSelectedAsset] = React.useState(null);
+      const [sidebarOpen, setSidebarOpen] = React.useState(true);
+      const [profileAnchor, setProfileAnchor] = React.useState(null);
+
+      const navItems = [
+        { title: 'Overview', icon: 'dashboard', tab: 0 },
+        { title: 'By Location', icon: 'location_on', tab: 1 },
+        { title: 'Assets', icon: 'inventory_2', tab: 2 },
+        { title: 'Blockers', icon: 'block', tab: 3 },
+        { title: 'Actions', icon: 'task_alt', tab: 4 },
+      ];
+
+      const mockupLinks = [
+        { title: 'Onboarding Score v1', href: '../onboarding_score/index.html', icon: 'score' },
+        { title: 'Onboarding Score v2', href: '#', icon: 'tune', active: true },
+      ];
+
+      const sideWidth = sidebarOpen ? SIDEBAR_WIDTH : COLLAPSED_WIDTH;
+
+      return (
+        <ThemeProvider theme={theme}>
+          <CssBaseline />
+          <Box sx={{ display: 'flex', minHeight: '100vh' }}>
+            {/* ── Left Sidebar — Collapsible ── */}
+            <Box sx={{
+              width: sideWidth, flexShrink: 0, bgcolor: '#000', color: '#fff',
+              display: 'flex', flexDirection: 'column', transition: 'width 0.2s ease',
+              overflow: 'hidden',
+            }}>
+              <Box sx={{ p: sidebarOpen ? 2 : 1.5, display: 'flex', alignItems: 'center', gap: 1.5, justifyContent: sidebarOpen ? 'flex-start' : 'center' }}>
+                <Avatar component="a" href="../index.html" sx={{ bgcolor: '#3b82f6', width: 34, height: 34, fontSize: 14, textDecoration: 'none', cursor: 'pointer' }}>CA</Avatar>
+                {sidebarOpen && (
+                  <Typography component="a" href="../index.html" sx={{ color: '#fff', fontWeight: 600, fontSize: 13, textDecoration: 'none', '&:hover': { textDecoration: 'underline' } }}>
+                    Mockups
+                  </Typography>
+                )}
+              </Box>
+              <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+              <List sx={{ px: sidebarOpen ? 1 : 0.5, pt: 1 }}>
+                {mockupLinks.map((m) => (
+                  <ListItem key={m.title} disablePadding>
+                    <Tooltip title={sidebarOpen ? '' : m.title} placement="right" arrow>
+                      <ListItemButton component="a" href={m.href} sx={{
+                        borderRadius: 1, mb: 0.5, justifyContent: sidebarOpen ? 'flex-start' : 'center',
+                        px: sidebarOpen ? 2 : 1.5,
+                        bgcolor: m.active ? 'rgba(59,130,246,0.15)' : 'transparent',
+                        '&:hover': { bgcolor: m.active ? 'rgba(59,130,246,0.2)' : 'rgba(255,255,255,0.08)' },
+                      }}>
+                        <ListItemIcon sx={{ color: m.active ? '#3b82f6' : '#9ca3af', minWidth: sidebarOpen ? 36 : 'auto' }}>
+                          <span className="material-icons" style={{ fontSize: 20 }}>{m.icon}</span>
+                        </ListItemIcon>
+                        {sidebarOpen && (
+                          <ListItemText primary={m.title} primaryTypographyProps={{ fontSize: 13, color: m.active ? '#fff' : '#d1d5db' }} />
+                        )}
+                      </ListItemButton>
+                    </Tooltip>
+                  </ListItem>
+                ))}
+              </List>
+            </Box>
+
+            {/* ── Main Content ── */}
+            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
+              {/* Header */}
+              <Box sx={{
+                height: 56, bgcolor: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                px: 2, position: 'sticky', top: 0, zIndex: 99, boxShadow: '0 4px 8px rgba(0,0,0,0.1)',
+              }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                  <IconButton size="small" onClick={() => setSidebarOpen(!sidebarOpen)}>
+                    <span className="material-icons" style={{ fontSize: 20 }}>{sidebarOpen ? 'menu_open' : 'menu'}</span>
+                  </IconButton>
+                  <Typography variant="h6" sx={{ fontSize: 14 }}>Onboarding Score</Typography>
+                  <Chip label={MOCK_COMPANY.name} size="small" sx={{ ml: 0.5, fontSize: 11, bgcolor: '#f1f5f9' }} />
+                </Box>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                  <Button size="small" variant="outlined" startIcon={<span className="material-icons" style={{ fontSize: 16 }}>refresh</span>} sx={{ fontSize: 12, textTransform: 'none' }}>Regenerate</Button>
+                  <Button size="small" variant="contained" startIcon={<span className="material-icons" style={{ fontSize: 16 }}>file_download</span>} sx={{ fontSize: 12, textTransform: 'none' }}>Export PDF</Button>
+                  <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+                  <IconButton size="small" onClick={(e) => setProfileAnchor(e.currentTarget)}>
+                    <Avatar sx={{ bgcolor: '#3b82f6', width: 34, height: 34, fontSize: 13 }}>KT</Avatar>
+                  </IconButton>
+                  <Menu anchorEl={profileAnchor} open={!!profileAnchor} onClose={() => setProfileAnchor(null)}
+                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+                    transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+                    PaperProps={{ sx: { mt: 0.5, minWidth: 200, border: '1px solid #e2e8f0', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' } }}>
+                    <Box sx={{ px: 2, py: 1.5, borderBottom: '1px solid #e2e8f0' }}>
+                      <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155' }}>Krishna Teja</Typography>
+                      <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>admin@intel.com</Typography>
+                    </Box>
+                    <MenuItem sx={{ fontSize: 13, py: 1 }} onClick={() => setProfileAnchor(null)}>
+                      <span className="material-icons" style={{ fontSize: 18, marginRight: 8, color: '#6b7280' }}>person</span>
+                      Profile
+                    </MenuItem>
+                    <MenuItem sx={{ fontSize: 13, py: 1 }} onClick={() => setProfileAnchor(null)}>
+                      <span className="material-icons" style={{ fontSize: 18, marginRight: 8, color: '#6b7280' }}>settings</span>
+                      Settings
+                    </MenuItem>
+                    <MenuItem sx={{ fontSize: 13, py: 1 }} onClick={() => setProfileAnchor(null)}>
+                      <span className="material-icons" style={{ fontSize: 18, marginRight: 8, color: '#6b7280' }}>swap_horiz</span>
+                      Switch Company
+                    </MenuItem>
+                    <Divider />
+                    <MenuItem sx={{ fontSize: 13, py: 1, color: '#ef4444' }} onClick={() => setProfileAnchor(null)}>
+                      <span className="material-icons" style={{ fontSize: 18, marginRight: 8 }}>logout</span>
+                      Sign Out
+                    </MenuItem>
+                  </Menu>
+                </Box>
+              </Box>
+
+              {/* Horizontal Tabs */}
+              <Box sx={{ bgcolor: '#fff', borderBottom: '1px solid #e2e8f0', px: 3, display: 'flex', gap: 0 }}>
+                {navItems.map(m => (
+                  <Button key={m.title} onClick={() => setActiveTab(m.tab)} sx={{
+                    fontSize: 12, textTransform: 'none', px: 2, py: 1.2, borderRadius: 0,
+                    color: activeTab === m.tab ? '#3b82f6' : '#6b7280', fontWeight: activeTab === m.tab ? 600 : 400,
+                    borderBottom: activeTab === m.tab ? '2px solid #3b82f6' : '2px solid transparent',
+                    '&:hover': { bgcolor: '#f8fafc' },
+                  }}
+                    startIcon={<span className="material-icons" style={{ fontSize: 16 }}>{m.icon}</span>}>
+                    {m.title}
+                  </Button>
+                ))}
+              </Box>
+
+              <Box sx={{ p: 3, maxWidth: 1200, mx: 'auto', width: '100%' }}>
+
+                {/* ── TAB 0: Overview ── */}
+                {activeTab === 0 && (
+                  <>
+                    {/* Phase Progress */}
+                    <PhaseStepper phases={PHASES} />
+
+                    {/* Hero Score */}
+                    <Paper sx={{ p: 3, mb: 3 }}>
+                      <Grid container spacing={3} alignItems="center">
+                        <Grid item>
+                          <ScoreRing value={MOCK_COMPANY.overallScore} size={140} label="OVERALL" />
+                        </Grid>
+                        <Grid item xs>
+                          <Typography variant="h5" sx={{ mb: 0.5 }}>Onboarding Readiness</Typography>
+                          <Chip label={scoreLabel(MOCK_COMPANY.overallScore)} size="small" sx={{ mb: 1.5, fontWeight: 600, bgcolor: scoreColor(MOCK_COMPANY.overallScore) + '18', color: scoreColor(MOCK_COMPANY.overallScore) }} />
+                          <Typography variant="body1" sx={{ mb: 1 }}>
+                            Weighted composite: Asset Completeness (30%) + Documentation (25%) + Connections (20%) + Compliance (15%) + Field Verification (10%).
+                          </Typography>
+                          <Typography variant="body1" sx={{ mb: 2 }}>
+                            This campus has asset identities captured but <strong>connections are not linked</strong>, <strong>obligations are not generated</strong>, and <strong>most AI extractions are unreviewed</strong>.
+                            The biggest uplift comes from linking the 8 extracted connections and generating obligations.
+                          </Typography>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                            <Typography sx={{ fontSize: 11, color: '#94a3b8', textTransform: 'uppercase' }}>Trend</Typography>
+                            <TrendLine data={MOCK_COMPANY.trend} labels={MOCK_COMPANY.trendLabels} />
+                          </Box>
+                        </Grid>
+                      </Grid>
+                    </Paper>
+
+                    {/* 5 VP Cards — 3 + 2 layout */}
+                    <Grid container spacing={2} sx={{ mb: 3 }}>
+                      {VALUE_PROPS.slice(0, 3).map(vp => (
+                        <Grid item xs={12} md={4} key={vp.key}>
+                          <Paper sx={{ p: 2, height: '100%' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                              <ScoreRing value={vp.score} size={64} strokeWidth={6} />
+                              <Box>
+                                <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155' }}>{vp.title}</Typography>
+                                <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>{vp.weight}% weight</Typography>
+                              </Box>
+                            </Box>
+                            <Typography sx={{ fontSize: 11, color: '#6b7280', mb: 1.5 }}>{vp.description}</Typography>
+                            {vp.buckets.map(b => <BucketBar key={b.name} {...b} />)}
+                          </Paper>
+                        </Grid>
+                      ))}
+                    </Grid>
+                    <Grid container spacing={2} sx={{ mb: 3 }}>
+                      {VALUE_PROPS.slice(3).map(vp => (
+                        <Grid item xs={12} md={6} key={vp.key}>
+                          <Paper sx={{ p: 2, height: '100%' }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1.5 }}>
+                              <ScoreRing value={vp.score} size={64} strokeWidth={6} />
+                              <Box>
+                                <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155' }}>{vp.title}</Typography>
+                                <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>{vp.weight}% weight</Typography>
+                              </Box>
+                            </Box>
+                            <Typography sx={{ fontSize: 11, color: '#6b7280', mb: 1.5 }}>{vp.description}</Typography>
+                            {vp.buckets.map(b => <BucketBar key={b.name} {...b} />)}
+                          </Paper>
+                        </Grid>
+                      ))}
+                    </Grid>
+
+                    {/* Blockers + Recommendations */}
+                    <Grid container spacing={2}>
+                      <Grid item xs={12} md={6}>
+                        <Paper sx={{ p: 2 }}>
+                          <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155', mb: 1.5 }}>
+                            <span className="material-icons" style={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 6, color: '#ef4444' }}>block</span>
+                            {' '}Top Blockers ({BLOCKERS.length})
+                          </Typography>
+                          {BLOCKERS.slice(0, 5).map((b, i) => <BlockerCard key={i} {...b} />)}
+                          {BLOCKERS.length > 5 && <Button size="small" sx={{ fontSize: 11, textTransform: 'none' }} onClick={() => setActiveTab(3)}>+{BLOCKERS.length - 5} more →</Button>}
+                        </Paper>
+                      </Grid>
+                      <Grid item xs={12} md={6}>
+                        <Paper sx={{ p: 2 }}>
+                          <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155', mb: 0.5 }}>
+                            <span className="material-icons" style={{ fontSize: 16, verticalAlign: 'text-bottom', mr: 6, color: '#10b981' }}>task_alt</span>
+                            {' '}Recommended Actions ({RECOMMENDATIONS.length})
+                          </Typography>
+                          <Typography sx={{ fontSize: 11, color: '#94a3b8', mb: 1.5 }}>
+                            Total estimated uplift: +{RECOMMENDATIONS.reduce((s, r) => s + r.delta, 0)} points
+                          </Typography>
+                          {RECOMMENDATIONS.slice(0, 5).map((r, i) => <RecommendationCard key={i} {...r} />)}
+                          {RECOMMENDATIONS.length > 5 && <Button size="small" sx={{ fontSize: 11, textTransform: 'none' }} onClick={() => setActiveTab(4)}>+{RECOMMENDATIONS.length - 5} more →</Button>}
+                        </Paper>
+                      </Grid>
+                    </Grid>
+                  </>
+                )}
+
+                {/* ── TAB 1: By Location ── */}
+                {activeTab === 1 && (
+                  <>
+                    <Typography sx={{ fontSize: 16, fontWeight: 600, color: '#334155', mb: 2 }}>Location Rollup</Typography>
+                    <Grid container spacing={2}>
+                      {LOCATIONS.map(loc => (
+                        <Grid item xs={12} md={4} key={loc.name}>
+                          <Paper sx={{ p: 2 }}>
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
+                              <ScoreRing value={loc.score} size={72} strokeWidth={7} />
+                              <Box>
+                                <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155' }}>{loc.name}</Typography>
+                                <Typography sx={{ fontSize: 11, color: '#94a3b8' }}>{loc.assets} assets</Typography>
+                                <Chip label={scoreLabel(loc.score)} size="small" sx={{ mt: 0.5, fontSize: 10, bgcolor: scoreColor(loc.score) + '18', color: scoreColor(loc.score), fontWeight: 600 }} />
+                              </Box>
+                            </Box>
+                            <Divider sx={{ mb: 1.5 }} />
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                              <Typography sx={{ fontSize: 12, color: '#6b7280' }}>Current Phase</Typography>
+                              <Chip label={loc.phase} size="small" sx={{ fontSize: 10, height: 20 }} />
+                            </Box>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 1 }}>
+                              <Typography sx={{ fontSize: 12, color: '#6b7280' }}>Open Blockers</Typography>
+                              <Chip label={loc.blockers} size="small" sx={{ fontSize: 10, height: 20, bgcolor: '#fef2f2', color: '#ef4444', fontWeight: 600 }} />
+                            </Box>
+                            {/* Mini VP breakdown */}
+                            {VALUE_PROPS.map(vp => {
+                              const jitter = Math.round(loc.score * (0.7 + Math.random() * 0.6));
+                              const clamped = Math.min(jitter, 100);
+                              return (
+                                <Box key={vp.key} sx={{ mb: 0.8 }}>
+                                  <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.2 }}>
+                                    <Typography sx={{ fontSize: 11, color: '#6b7280' }}>{vp.title}</Typography>
+                                    <Typography sx={{ fontSize: 11, fontWeight: 600, color: scoreColor(clamped) }}>{clamped}%</Typography>
+                                  </Box>
+                                  <LinearProgress variant="determinate" value={clamped} sx={{
+                                    height: 4, borderRadius: 2, bgcolor: '#f1f5f9',
+                                    '& .MuiLinearProgress-bar': { bgcolor: scoreColor(clamped) },
+                                  }} />
+                                </Box>
+                              );
+                            })}
+                          </Paper>
+                        </Grid>
+                      ))}
+                    </Grid>
+                  </>
+                )}
+
+                {/* ── TAB 2: Assets ── */}
+                {activeTab === 2 && (
+                  <Paper sx={{ p: 0 }}>
+                    <Box sx={{ p: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155' }}>Asset Readiness ({ASSETS.length} assets)</Typography>
+                      <Chip label="Sorted by score ↑" size="small" sx={{ fontSize: 10 }} />
+                    </Box>
+                    <TableContainer>
+                      <Table size="small">
+                        <TableHead>
+                          <TableRow sx={{ bgcolor: '#f8fafc' }}>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }}>Asset</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }}>Location</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }}>System</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }} align="center">Fields</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }} align="center">Connections</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }} align="center">Score</TableCell>
+                            <TableCell sx={{ fontWeight: 600, fontSize: 12, color: '#6b7280' }} align="center">Status</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {[...ASSETS].sort((a, b) => a.score - b.score).map(asset => (
+                            <TableRow key={asset.id} hover sx={{ cursor: 'pointer', '& td': { py: 1.5, fontSize: 13 } }}
+                              onClick={() => setSelectedAsset(asset)}>
+                              <TableCell sx={{ fontWeight: 500, color: '#334155' }}>{asset.name}</TableCell>
+                              <TableCell>{asset.location}</TableCell>
+                              <TableCell><Chip label={asset.system} size="small" sx={{ fontSize: 10, height: 20 }} /></TableCell>
+                              <TableCell align="center">
+                                <Chip label={asset.fields} size="small" sx={{ fontSize: 10, height: 20, bgcolor: '#f1f5f9' }} />
+                              </TableCell>
+                              <TableCell align="center">
+                                <Chip label={asset.connections} size="small" sx={{
+                                  fontSize: 10, height: 20,
+                                  bgcolor: asset.connections.includes('linked') ? '#ecfdf5' : asset.connections.includes('extracted') ? '#fffbeb' : '#fef2f2',
+                                  color: asset.connections.includes('linked') ? '#10b981' : asset.connections.includes('extracted') ? '#f59e0b' : '#ef4444',
+                                }} />
+                              </TableCell>
+                              <TableCell align="center">
+                                <Typography sx={{ fontWeight: 700, fontSize: 14, color: scoreColor(asset.score) }}>{asset.score}%</Typography>
+                              </TableCell>
+                              <TableCell align="center">
+                                <Chip label={scoreLabel(asset.score)} size="small" sx={{ fontSize: 10, bgcolor: scoreColor(asset.score) + '18', color: scoreColor(asset.score), fontWeight: 600 }} />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </Paper>
+                )}
+
+                {/* ── TAB 3: Blockers ── */}
+                {activeTab === 3 && (
+                  <Paper sx={{ p: 2 }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155', mb: 2 }}>All Blockers ({BLOCKERS.length})</Typography>
+                    {BLOCKERS.map((b, i) => <BlockerCard key={i} {...b} />)}
+                  </Paper>
+                )}
+
+                {/* ── TAB 4: Actions ── */}
+                {activeTab === 4 && (
+                  <Paper sx={{ p: 2 }}>
+                    <Typography sx={{ fontSize: 14, fontWeight: 600, color: '#334155', mb: 0.5 }}>Recommended Actions ({RECOMMENDATIONS.length})</Typography>
+                    <Typography sx={{ fontSize: 12, color: '#94a3b8', mb: 2 }}>
+                      Total estimated uplift: +{RECOMMENDATIONS.reduce((s, r) => s + r.delta, 0)} points — each action links to a CA page
+                    </Typography>
+                    {RECOMMENDATIONS.map((r, i) => <RecommendationCard key={i} {...r} />)}
+                  </Paper>
+                )}
+
+              </Box>
+            </Box>
+
+            {/* ── Right Side Modal (CA-style Dialog + Slide) ── */}
+            <Dialog
+              open={!!selectedAsset}
+              onClose={() => setSelectedAsset(null)}
+              TransitionComponent={SlideLeft}
+              keepMounted
+              PaperProps={{
+                sx: {
+                  position: 'fixed', right: 0, top: 0, m: 0,
+                  width: { xs: '100vw', sm: 400, md: 500 },
+                  maxWidth: '100vw', height: '100vh', maxHeight: '100vh',
+                  borderRadius: 0, boxShadow: 8,
+                },
+              }}
+              sx={{ '& .MuiBackdrop-root': { bgcolor: 'rgba(0,0,0,0.3)' } }}
+            >
+              {selectedAsset && (
+                <>
+                  <DialogTitle sx={{
+                    fontWeight: 700, fontSize: 16, color: '#334155',
+                    borderBottom: '1px solid', borderColor: 'divider',
+                    display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+                    py: 1.5, px: 3,
+                  }}>
+                    Asset Detail
+                    <IconButton size="small" onClick={() => setSelectedAsset(null)}>
+                      <span className="material-icons" style={{ fontSize: 20 }}>close</span>
+                    </IconButton>
+                  </DialogTitle>
+                  <DialogContent sx={{ flex: 1, overflow: 'auto', p: 3 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 3 }}>
+                      <ScoreRing value={selectedAsset.score} size={80} strokeWidth={7} />
+                      <Box>
+                        <Typography sx={{ fontSize: 16, fontWeight: 600, color: '#334155' }}>{selectedAsset.name}</Typography>
+                        <Typography sx={{ fontSize: 12, color: '#6b7280' }}>{selectedAsset.location}</Typography>
+                        <Chip label={scoreLabel(selectedAsset.score)} size="small" sx={{ mt: 0.5, fontSize: 10, bgcolor: scoreColor(selectedAsset.score) + '18', color: scoreColor(selectedAsset.score), fontWeight: 600 }} />
+                      </Box>
+                    </Box>
+
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155', mb: 1 }}>Field Presence</Typography>
+                    <Grid container spacing={0.5} sx={{ mb: 2 }}>
+                      {[
+                        { f: 'name', ok: true }, { f: 'productId', ok: true }, { f: 'serialNumber', ok: false },
+                        { f: 'installationDate', ok: false }, { f: 'locationIds', ok: true }, { f: 'fileIds', ok: true },
+                        { f: 'userIds', ok: false }, { f: 'description', ok: true }, { f: 'assetRelations', ok: selectedAsset.connections.includes('linked') },
+                        { f: 'maintenanceSchedule', ok: false }, { f: 'sops', ok: false }, { f: 'obligations', ok: false },
+                      ].map(item => (
+                        <Grid item xs={6} key={item.f}>
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, py: 0.3 }}>
+                            <span className="material-icons" style={{ fontSize: 14, color: item.ok ? '#10b981' : '#ef4444' }}>
+                              {item.ok ? 'check_circle' : 'cancel'}
+                            </span>
+                            <Typography sx={{ fontSize: 12, color: item.ok ? '#334155' : '#94a3b8', fontFamily: 'monospace' }}>{item.f}</Typography>
+                          </Box>
+                        </Grid>
+                      ))}
+                    </Grid>
+
+                    <Divider sx={{ my: 2 }} />
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155', mb: 1 }}>Score by Category</Typography>
+                    {VALUE_PROPS.map(vp => {
+                      const vpScore = Math.min(Math.round(selectedAsset.score * (0.6 + Math.random() * 0.8)), 100);
+                      return (
+                        <Box key={vp.key} sx={{ mb: 1 }}>
+                          <Box sx={{ display: 'flex', justifyContent: 'space-between', mb: 0.3 }}>
+                            <Typography sx={{ fontSize: 12, color: '#6b7280' }}>{vp.title}</Typography>
+                            <Typography sx={{ fontSize: 12, fontWeight: 600, color: scoreColor(vpScore) }}>{vpScore}%</Typography>
+                          </Box>
+                          <LinearProgress variant="determinate" value={vpScore} sx={{
+                            height: 6, borderRadius: 3, bgcolor: '#f1f5f9',
+                            '& .MuiLinearProgress-bar': { bgcolor: scoreColor(vpScore) },
+                          }} />
+                        </Box>
+                      );
+                    })}
+
+                    <Divider sx={{ my: 2 }} />
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155', mb: 1 }}>Top Blockers</Typography>
+                    {BLOCKERS.slice(0, 3).map((b, i) => <BlockerCard key={i} {...b} />)}
+
+                    <Divider sx={{ my: 2 }} />
+                    <Typography sx={{ fontSize: 13, fontWeight: 600, color: '#334155', mb: 1 }}>Quick Actions</Typography>
+                    {RECOMMENDATIONS.slice(0, 3).map((r, i) => (
+                      <Button key={i} fullWidth size="small" variant="outlined" sx={{ mb: 0.5, fontSize: 12, textTransform: 'none', justifyContent: 'flex-start', py: 0.8 }}
+                        startIcon={<span className="material-icons" style={{ fontSize: 14 }}>open_in_new</span>}>
+                        {r.title}
+                      </Button>
+                    ))}
+                  </DialogContent>
+                </>
+              )}
+            </Dialog>
+          </Box>
+        </ThemeProvider>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
